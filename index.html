@@ -1,0 +1,895 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Sakthi Electricals — Quotation Tracker</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Barlow+Condensed:wght@500;600;700;800&family=Barlow:wght@400;500;600&display=swap" rel="stylesheet">
+<script src="https://cdnjs.cloudflare.com/ajax/libs/react/18.2.0/umd/react.production.min.js"></script>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/react-dom/18.2.0/umd/react-dom.production.min.js"></script>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/babel-standalone/7.23.2/babel.min.js"></script>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/PapaParse/5.4.1/papaparse.min.js"></script>
+<style>
+  :root {
+    --red: #C8102E;
+    --red-dark: #A00C24;
+    --red-light: #FFF0F2;
+    --black: #0D0D0D;
+    --white: #FFFFFF;
+    --gray-50: #F7F7F7;
+    --gray-100: #EFEFEF;
+    --gray-200: #E0E0E0;
+    --gray-400: #AAAAAA;
+    --gray-600: #666666;
+    --gray-800: #333333;
+    --font-display: 'Barlow Condensed', sans-serif;
+    --font-body: 'Barlow', sans-serif;
+    --shadow-sm: 0 1px 3px rgba(0,0,0,0.08);
+    --shadow-md: 0 4px 16px rgba(0,0,0,0.10);
+    --shadow-lg: 0 8px 32px rgba(0,0,0,0.14);
+  }
+  *, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
+  html, body { height: 100%; background: var(--gray-50); font-family: var(--font-body); color: var(--black); }
+  #root { height: 100%; }
+
+  /* TOPBAR */
+  .topbar {
+    position: fixed; top: 0; left: 0; right: 0; z-index: 100;
+    background: var(--black);
+    border-bottom: 2.5px solid var(--red);
+    height: 52px;
+    display: flex; align-items: center; justify-content: space-between;
+    padding: 0 28px;
+  }
+  .topbar-logo {
+    font-family: var(--font-display);
+    font-size: 20px; font-weight: 800;
+    letter-spacing: 0.06em; text-transform: uppercase;
+    color: var(--white);
+  }
+  .topbar-logo span { color: var(--red); }
+  .topbar-right { display: flex; align-items: center; gap: 20px; }
+  .topbar-tag {
+    font-size: 11px; font-weight: 600;
+    letter-spacing: 0.12em; text-transform: uppercase;
+    color: #555;
+  }
+  .topbar-live {
+    display: flex; align-items: center; gap: 6px;
+    font-size: 11px; font-weight: 600; color: #4CAF50;
+    letter-spacing: 0.08em; text-transform: uppercase;
+  }
+  .live-dot {
+    width: 7px; height: 7px; border-radius: 50%;
+    background: #4CAF50;
+    animation: pulse 2s infinite;
+  }
+  @keyframes pulse {
+    0%, 100% { opacity: 1; } 50% { opacity: 0.4; }
+  }
+
+  /* LAYOUT */
+  .layout { padding-top: 52px; min-height: 100vh; }
+  .main { max-width: 1280px; margin: 0 auto; padding: 28px 24px; }
+
+  /* METRICS ROW */
+  .metrics { display: grid; grid-template-columns: repeat(4, 1fr); gap: 14px; margin-bottom: 24px; }
+  .metric-card {
+    background: var(--white);
+    border: 1px solid var(--gray-200);
+    border-top: 3px solid var(--gray-200);
+    padding: 16px 20px;
+    border-radius: 3px;
+    box-shadow: var(--shadow-sm);
+  }
+  .metric-card.accent {
+    background: var(--black);
+    border-top-color: var(--red);
+    border-color: var(--black);
+  }
+  .metric-card.alert { border-top-color: var(--red); }
+  .metric-label {
+    font-size: 10px; font-weight: 700;
+    letter-spacing: 0.14em; text-transform: uppercase;
+    color: var(--gray-400); margin-bottom: 8px;
+  }
+  .metric-card.accent .metric-label { color: #555; }
+  .metric-value {
+    font-family: var(--font-display);
+    font-size: 34px; font-weight: 800; line-height: 1;
+    color: var(--black);
+  }
+  .metric-card.accent .metric-value { color: var(--white); }
+  .metric-value.red { color: var(--red); }
+  .metric-sub { font-size: 11px; color: var(--gray-400); margin-top: 5px; font-weight: 500; }
+  .metric-card.accent .metric-sub { color: #444; }
+
+  /* ALERT BANNER */
+  .alert-banner {
+    background: var(--red-light);
+    border-left: 3px solid var(--red);
+    padding: 10px 16px;
+    font-size: 13px; font-weight: 600; color: var(--red-dark);
+    margin-bottom: 20px;
+    border-radius: 0 3px 3px 0;
+    display: flex; align-items: center; gap: 8px;
+  }
+
+  /* UPLOAD PANEL */
+  .upload-panel {
+    background: var(--white);
+    border: 1px solid var(--gray-200);
+    border-radius: 3px;
+    padding: 20px 24px;
+    margin-bottom: 24px;
+    box-shadow: var(--shadow-sm);
+  }
+  .upload-panel-title {
+    font-family: var(--font-display);
+    font-size: 13px; font-weight: 700;
+    letter-spacing: 0.1em; text-transform: uppercase;
+    color: var(--black);
+    border-left: 3px solid var(--red);
+    padding-left: 10px;
+    margin-bottom: 16px;
+  }
+  .upload-grid { display: grid; grid-template-columns: 1fr 1fr 1fr 1fr auto; gap: 12px; align-items: end; }
+  .field-group { display: flex; flex-direction: column; gap: 5px; }
+  .field-label {
+    font-size: 10px; font-weight: 700;
+    letter-spacing: 0.1em; text-transform: uppercase;
+    color: var(--gray-600);
+  }
+  .field-input {
+    border: 1.5px solid var(--gray-200);
+    border-radius: 2px;
+    padding: 8px 11px;
+    font-family: var(--font-body);
+    font-size: 13px; color: var(--black);
+    background: var(--white);
+    outline: none;
+    transition: border-color 0.15s;
+  }
+  .field-input:focus { border-color: var(--red); }
+  .field-input::placeholder { color: var(--gray-400); }
+  .file-drop {
+    border: 1.5px dashed var(--gray-200);
+    border-radius: 2px;
+    padding: 8px 11px;
+    font-size: 13px; color: var(--gray-400);
+    background: var(--gray-50);
+    cursor: pointer;
+    display: flex; align-items: center; gap: 8px;
+    transition: border-color 0.15s, background 0.15s;
+    position: relative; overflow: hidden;
+  }
+  .file-drop:hover { border-color: var(--red); background: var(--red-light); }
+  .file-drop.has-file { border-color: var(--red); color: var(--black); background: var(--red-light); }
+  .file-drop input[type="file"] {
+    position: absolute; inset: 0; opacity: 0; cursor: pointer;
+  }
+  .btn-submit {
+    background: var(--red);
+    color: var(--white);
+    border: none; border-radius: 2px;
+    padding: 9px 22px;
+    font-family: var(--font-body);
+    font-size: 13px; font-weight: 700;
+    letter-spacing: 0.06em; text-transform: uppercase;
+    cursor: pointer;
+    transition: background 0.15s;
+    white-space: nowrap;
+    height: 38px;
+  }
+  .btn-submit:hover { background: var(--red-dark); }
+  .btn-submit:disabled { background: var(--gray-400); cursor: not-allowed; }
+  .upload-status {
+    margin-top: 10px; font-size: 13px; font-weight: 600;
+    padding: 8px 14px; border-radius: 2px;
+  }
+  .upload-status.success { background: #EAF5EA; color: #1A6B1A; }
+  .upload-status.error { background: var(--red-light); color: var(--red-dark); }
+  .upload-status.loading { background: var(--gray-100); color: var(--gray-600); }
+
+  /* TABLE SECTION */
+  .table-section { background: var(--white); border: 1px solid var(--gray-200); border-radius: 3px; box-shadow: var(--shadow-sm); overflow: hidden; }
+  .table-header {
+    padding: 14px 20px;
+    display: flex; align-items: center; justify-content: space-between;
+    border-bottom: 1px solid var(--gray-100);
+  }
+  .table-title {
+    font-family: var(--font-display);
+    font-size: 13px; font-weight: 700;
+    letter-spacing: 0.1em; text-transform: uppercase;
+    color: var(--black);
+    border-left: 3px solid var(--red);
+    padding-left: 10px;
+  }
+  .table-controls { display: flex; gap: 8px; align-items: center; }
+  .filter-select, .search-input {
+    border: 1.5px solid var(--gray-200);
+    border-radius: 2px;
+    padding: 6px 10px;
+    font-family: var(--font-body);
+    font-size: 12px; color: var(--black);
+    background: var(--white);
+    outline: none;
+  }
+  .filter-select:focus, .search-input:focus { border-color: var(--red); }
+  .search-input { min-width: 180px; }
+  .btn-refresh {
+    background: var(--gray-100);
+    border: 1px solid var(--gray-200);
+    border-radius: 2px;
+    padding: 6px 12px;
+    font-size: 12px; font-weight: 600;
+    color: var(--gray-800);
+    cursor: pointer;
+    letter-spacing: 0.04em; text-transform: uppercase;
+  }
+  .btn-refresh:hover { background: var(--gray-200); }
+
+  /* TABLE */
+  .table-wrap { overflow-x: auto; }
+  table { width: 100%; border-collapse: collapse; font-size: 13px; }
+  thead tr { background: var(--black); }
+  thead th {
+    padding: 10px 14px;
+    text-align: left;
+    font-size: 10px; font-weight: 700;
+    letter-spacing: 0.12em; text-transform: uppercase;
+    color: var(--white);
+    border-bottom: 2px solid var(--red);
+    white-space: nowrap;
+  }
+  tbody tr { border-bottom: 1px solid var(--gray-100); transition: background 0.1s; }
+  tbody tr:last-child { border-bottom: none; }
+  tbody tr:hover { background: var(--gray-50); }
+  tbody tr.expired-row { opacity: 0.45; }
+  td { padding: 11px 14px; vertical-align: middle; color: var(--black); }
+  .client-name { font-weight: 600; font-size: 13.5px; }
+  .quote-no { font-size: 11px; color: var(--gray-400); margin-top: 2px; font-family: monospace; }
+  .product-text { font-size: 12px; color: var(--gray-600); line-height: 1.4; max-width: 200px; }
+  .amount-text {
+    font-family: var(--font-display);
+    font-size: 16px; font-weight: 700; color: var(--black);
+  }
+
+  /* BADGES */
+  .badge {
+    display: inline-block;
+    padding: 3px 9px; border-radius: 2px;
+    font-size: 10px; font-weight: 700;
+    letter-spacing: 0.07em; text-transform: uppercase;
+    white-space: nowrap;
+  }
+  .badge-open { background: #EEF6FF; color: #1A5FA8; }
+  .badge-following { background: #FFF0F2; color: var(--red); border: 1px solid #FFCDD5; }
+  .badge-po { background: #EAF5EA; color: #1A6B1A; }
+  .badge-expired { background: var(--gray-100); color: var(--gray-600); }
+  .badge-closed { background: var(--gray-100); color: var(--gray-600); }
+
+  /* NUDGE DATE */
+  .nudge-date { font-size: 12px; color: var(--gray-600); white-space: nowrap; }
+  .nudge-date.urgent { color: var(--red); font-weight: 700; }
+  .nudge-date.today {
+    background: var(--red); color: var(--white);
+    padding: 2px 8px; border-radius: 2px;
+    font-size: 11px; font-weight: 700;
+  }
+
+  /* TOGGLES */
+  .toggle-row { display: flex; gap: 10px; align-items: center; }
+  .toggle-wrap { display: flex; align-items: center; gap: 4px; }
+  .toggle {
+    width: 30px; height: 16px; border-radius: 8px;
+    border: none; cursor: pointer;
+    position: relative; transition: background 0.2s;
+    flex-shrink: 0;
+  }
+  .toggle.on { background: var(--red); }
+  .toggle.off { background: var(--gray-200); }
+  .toggle::after {
+    content: '';
+    position: absolute; top: 2px;
+    width: 12px; height: 12px; border-radius: 50%;
+    background: var(--white);
+    transition: left 0.2s;
+  }
+  .toggle.on::after { left: 16px; }
+  .toggle.off::after { left: 2px; }
+  .toggle-label { font-size: 10px; font-weight: 700; color: var(--gray-400); text-transform: uppercase; letter-spacing: 0.06em; }
+
+  /* ACTION BUTTONS */
+  .action-row { display: flex; gap: 6px; align-items: center; }
+  .btn-action {
+    border-radius: 2px; border: 1px solid var(--gray-200);
+    padding: 5px 11px;
+    font-size: 11px; font-weight: 700;
+    letter-spacing: 0.05em; text-transform: uppercase;
+    cursor: pointer; background: var(--white);
+    color: var(--gray-800);
+    transition: all 0.15s; white-space: nowrap;
+  }
+  .btn-action:hover { background: var(--gray-100); }
+  .btn-action.primary {
+    background: var(--red); color: var(--white);
+    border-color: var(--red);
+  }
+  .btn-action.primary:hover { background: var(--red-dark); }
+  .btn-action.small { padding: 3px 8px; font-size: 10px; }
+
+  /* MODAL */
+  .modal-overlay {
+    position: fixed; inset: 0; z-index: 200;
+    background: rgba(0,0,0,0.55);
+    display: flex; align-items: center; justify-content: center;
+  }
+  .modal {
+    background: var(--white);
+    border-radius: 3px;
+    width: 480px; max-width: 95vw;
+    box-shadow: var(--shadow-lg);
+    border-top: 3px solid var(--red);
+    overflow: hidden;
+  }
+  .modal-header {
+    background: var(--black);
+    padding: 16px 20px;
+    display: flex; align-items: center; justify-content: space-between;
+  }
+  .modal-title {
+    font-family: var(--font-display);
+    font-size: 16px; font-weight: 700;
+    letter-spacing: 0.06em; text-transform: uppercase;
+    color: var(--white);
+  }
+  .modal-close {
+    background: none; border: none;
+    color: #555; font-size: 20px; cursor: pointer;
+    line-height: 1;
+  }
+  .modal-close:hover { color: var(--white); }
+  .modal-body { padding: 20px; }
+  .modal-field { margin-bottom: 14px; }
+  .modal-row { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; margin-bottom: 14px; }
+  .modal-actions { display: flex; gap: 8px; justify-content: flex-end; padding: 14px 20px; border-top: 1px solid var(--gray-100); }
+  .btn-cancel {
+    background: var(--white); border: 1px solid var(--gray-200);
+    border-radius: 2px; padding: 8px 18px;
+    font-size: 13px; font-weight: 700;
+    letter-spacing: 0.05em; text-transform: uppercase;
+    cursor: pointer; color: var(--gray-800);
+  }
+  .btn-save {
+    background: var(--red); color: var(--white);
+    border: none; border-radius: 2px;
+    padding: 8px 22px;
+    font-size: 13px; font-weight: 700;
+    letter-spacing: 0.05em; text-transform: uppercase;
+    cursor: pointer;
+  }
+  .btn-save:hover { background: var(--red-dark); }
+
+  /* EMPTY STATE */
+  .empty-state {
+    padding: 60px 20px; text-align: center;
+    color: var(--gray-400);
+  }
+  .empty-icon { font-size: 36px; margin-bottom: 12px; }
+  .empty-text { font-size: 14px; font-weight: 500; }
+
+  /* COUNT LABEL */
+  .count-label { font-size: 11px; color: var(--gray-400); font-weight: 600; letter-spacing: 0.06em; text-transform: uppercase; }
+
+  /* LOADING */
+  .loading-row td { text-align: center; padding: 40px; color: var(--gray-400); font-size: 13px; }
+
+  @media (max-width: 900px) {
+    .metrics { grid-template-columns: repeat(2, 1fr); }
+    .upload-grid { grid-template-columns: 1fr 1fr; }
+  }
+</style>
+</head>
+<body>
+<div id="root"></div>
+
+<script type="text/babel">
+const { useState, useEffect, useCallback, useRef } = React;
+
+// ── CONFIG ───────────────────────────────────────────────────────────────────
+const SUPABASE_URL = 'https://ddolhasfuiprrlorfpkk.supabase.co';
+const SUPABASE_KEY = 'eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6ImRkb2xoYXNmdWlwcnJsb3JmcGtrIiwicm9sZSI6ImFub24iLCJpYXQiOjE3NzgzOTIyMTgsImV4cCI6MjA5Mzk2ODIxOH0._dmMKnfthUQ3PQg9L_ONGravm5S_7RWidAiLkMIG8Os';
+const N8N_WEBHOOK  = 'https://n8n-production-02e9.up.railway.app/webhook/ingest-quote';
+
+// ── SUPABASE HELPERS ─────────────────────────────────────────────────────────
+const sbFetch = async (path, opts = {}) => {
+  const res = await fetch(`${SUPABASE_URL}/rest/v1/${path}`, {
+    ...opts,
+    headers: {
+      'apikey': SUPABASE_KEY,
+      'Authorization': `Bearer ${SUPABASE_KEY}`,
+      'Content-Type': 'application/json',
+      'Prefer': 'return=representation',
+      ...(opts.headers || {})
+    }
+  });
+  if (!res.ok) throw new Error(await res.text());
+  const text = await res.text();
+  return text ? JSON.parse(text) : [];
+};
+
+const fetchQuotations = () =>
+  sbFetch('quotations?select=*&order=created_at.desc');
+
+const updateQuotation = (id, updates) =>
+  sbFetch(`quotations?id=eq.${id}`, {
+    method: 'PATCH',
+    body: JSON.stringify(updates)
+  });
+
+// ── UTILS ────────────────────────────────────────────────────────────────────
+const fmtINR = (v) => {
+  if (!v) return '—';
+  const n = parseFloat(v);
+  if (n >= 10000000) return `₹${(n/10000000).toFixed(2)} Cr`;
+  if (n >= 100000)   return `₹${(n/100000).toFixed(2)}L`;
+  return `₹${n.toLocaleString('en-IN', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}`;
+};
+
+const fmtDate = (d) => {
+  if (!d) return '—';
+  return new Date(d).toLocaleDateString('en-IN', { day: '2-digit', month: 'short', year: 'numeric' });
+};
+
+const daysDiff = (d) => {
+  if (!d) return null;
+  return Math.floor((new Date(d) - new Date()) / 86400000);
+};
+
+const nudgeLabel = (dateStr) => {
+  if (!dateStr) return null;
+  const diff = daysDiff(dateStr);
+  if (diff === 0)  return { label: 'TODAY', cls: 'today' };
+  if (diff === 1)  return { label: 'Tomorrow', cls: 'urgent' };
+  if (diff < 0)   return { label: `${Math.abs(diff)}d overdue`, cls: 'urgent' };
+  return { label: `In ${diff}d`, cls: '' };
+};
+
+const statusBadge = (s) => {
+  const map = {
+    'Open':         ['badge-open',     'Open'],
+    'Following Up': ['badge-following','Following Up'],
+    'PO Received':  ['badge-po',       'PO Received'],
+    'Expired':      ['badge-expired',  'Expired'],
+    'Closed':       ['badge-closed',   'Closed'],
+  };
+  const [cls, label] = map[s] || ['badge-open', s];
+  return <span className={`badge ${cls}`}>{label}</span>;
+};
+
+// ── TOGGLE COMPONENT ─────────────────────────────────────────────────────────
+const Toggle = ({ value, onChange, label }) => (
+  <div className="toggle-wrap">
+    <button
+      className={`toggle ${value ? 'on' : 'off'}`}
+      onClick={() => onChange(!value)}
+      aria-label={`${label} ${value ? 'on' : 'off'}`}
+    />
+    <span className="toggle-label">{label}</span>
+  </div>
+);
+
+// ── EDIT MODAL ────────────────────────────────────────────────────────────────
+const EditModal = ({ quote, onClose, onSave }) => {
+  const [form, setForm] = useState({
+    phone_number:       quote.phone_number || '',
+    email:              quote.email || '',
+    whatsapp_enabled:   quote.whatsapp_enabled ?? true,
+    email_enabled:      quote.email_enabled ?? false,
+    nudge_interval_days: quote.nudge_interval_days || 3,
+    workflow_status:    quote.workflow_status || 'Open',
+  });
+
+  const set = (k, v) => setForm(f => ({ ...f, [k]: v }));
+
+  return (
+    <div className="modal-overlay" onClick={onClose}>
+      <div className="modal" onClick={e => e.stopPropagation()}>
+        <div className="modal-header">
+          <span className="modal-title">Edit Quote</span>
+          <button className="modal-close" onClick={onClose}>✕</button>
+        </div>
+        <div className="modal-body">
+          <div style={{ marginBottom: 14 }}>
+            <div style={{ fontWeight: 700, fontSize: 15 }}>{quote.client_name}</div>
+            <div style={{ fontSize: 12, color: 'var(--gray-400)', fontFamily: 'monospace' }}>{quote.quote_number}</div>
+          </div>
+          <div className="modal-row">
+            <div className="modal-field">
+              <div className="field-label" style={{ marginBottom: 5 }}>Phone Number</div>
+              <input className="field-input" style={{ width: '100%' }} value={form.phone_number}
+                onChange={e => set('phone_number', e.target.value)} placeholder="91XXXXXXXXXX" />
+            </div>
+            <div className="modal-field">
+              <div className="field-label" style={{ marginBottom: 5 }}>Email Address</div>
+              <input className="field-input" style={{ width: '100%' }} value={form.email}
+                onChange={e => set('email', e.target.value)} placeholder="client@company.com" />
+            </div>
+          </div>
+          <div className="modal-row">
+            <div className="modal-field">
+              <div className="field-label" style={{ marginBottom: 5 }}>Status</div>
+              <select className="field-input" style={{ width: '100%' }} value={form.workflow_status}
+                onChange={e => set('workflow_status', e.target.value)}>
+                <option>Open</option>
+                <option>Following Up</option>
+                <option>PO Received</option>
+                <option>Expired</option>
+                <option>Closed</option>
+              </select>
+            </div>
+            <div className="modal-field">
+              <div className="field-label" style={{ marginBottom: 5 }}>Nudge Every</div>
+              <select className="field-input" style={{ width: '100%' }} value={form.nudge_interval_days}
+                onChange={e => set('nudge_interval_days', parseInt(e.target.value))}>
+                <option value={3}>3 Days</option>
+                <option value={5}>5 Days</option>
+                <option value={7}>7 Days</option>
+              </select>
+            </div>
+          </div>
+          <div className="modal-field">
+            <div className="field-label" style={{ marginBottom: 8 }}>Follow-up Channels</div>
+            <div style={{ display: 'flex', gap: 20 }}>
+              <Toggle value={form.whatsapp_enabled} onChange={v => set('whatsapp_enabled', v)} label="WhatsApp" />
+              <Toggle value={form.email_enabled} onChange={v => set('email_enabled', v)} label="Email" />
+            </div>
+          </div>
+        </div>
+        <div className="modal-actions">
+          <button className="btn-cancel" onClick={onClose}>Cancel</button>
+          <button className="btn-save" onClick={() => onSave(quote.id, form)}>Save Changes</button>
+        </div>
+      </div>
+    </div>
+  );
+};
+
+// ── MAIN APP ─────────────────────────────────────────────────────────────────
+const App = () => {
+  const [quotes, setQuotes]         = useState([]);
+  const [loading, setLoading]       = useState(true);
+  const [filter, setFilter]         = useState('All');
+  const [search, setSearch]         = useState('');
+  const [editQuote, setEditQuote]   = useState(null);
+  const [uploadFile, setUploadFile] = useState(null);
+  const [uploadPhone, setUploadPhone] = useState('');
+  const [uploadEmail, setUploadEmail] = useState('');
+  const [uploadStatus, setUploadStatus] = useState(null); // {type, msg}
+  const [uploading, setUploading]   = useState(false);
+  const fileRef = useRef();
+
+  const load = useCallback(async () => {
+    try {
+      const data = await fetchQuotations();
+      setQuotes(data);
+    } catch(e) {
+      console.error(e);
+    } finally {
+      setLoading(false);
+    }
+  }, []);
+
+  useEffect(() => { load(); }, [load]);
+
+  // Auto-refresh every 30s
+  useEffect(() => {
+    const t = setInterval(load, 30000);
+    return () => clearInterval(t);
+  }, [load]);
+
+  // ── UPLOAD HANDLER ──────────────────────────────────────────────────────────
+  const handleUpload = async () => {
+    if (!uploadFile) return setUploadStatus({ type: 'error', msg: 'Please select a PDF file.' });
+    setUploading(true);
+    setUploadStatus({ type: 'loading', msg: 'Uploading and parsing quote...' });
+    try {
+      const formData = new FormData();
+      formData.append('data', uploadFile);
+      if (uploadPhone) formData.append('phone_number', uploadPhone.replace(/\s+/g, ''));
+      if (uploadEmail) formData.append('email', uploadEmail);
+
+      const res = await fetch(N8N_WEBHOOK, { method: 'POST', body: formData });
+      const json = await res.json();
+
+      if (json.status === 'success') {
+        setUploadStatus({ type: 'success', msg: `✓ Quote ${json.quote_number} for ${json.client_name} ingested — ₹${parseFloat(json.amount).toLocaleString('en-IN')}` });
+        setUploadFile(null);
+        setUploadPhone('');
+        setUploadEmail('');
+        if (fileRef.current) fileRef.current.value = '';
+        setTimeout(load, 1500);
+      } else {
+        setUploadStatus({ type: 'error', msg: 'Upload failed. Check n8n logs.' });
+      }
+    } catch(e) {
+      setUploadStatus({ type: 'error', msg: `Error: ${e.message}` });
+    } finally {
+      setUploading(false);
+    }
+  };
+
+  // ── SAVE EDIT ───────────────────────────────────────────────────────────────
+  const handleSave = async (id, updates) => {
+    try {
+      // If status changed to Following Up and no next nudge, set it
+      if (updates.workflow_status === 'Following Up') {
+        const d = new Date();
+        d.setDate(d.getDate() + (updates.nudge_interval_days || 3));
+        updates.next_nudge_date = d.toISOString().split('T')[0];
+      }
+      await updateQuotation(id, updates);
+      setEditQuote(null);
+      load();
+    } catch(e) {
+      alert('Save failed: ' + e.message);
+    }
+  };
+
+  // ── MARK PO RECEIVED ────────────────────────────────────────────────────────
+  const markPO = async (id) => {
+    if (!confirm('Mark this quote as PO Received? Follow-ups will stop.')) return;
+    await updateQuotation(id, {
+      workflow_status: 'PO Received',
+      whatsapp_enabled: false,
+      email_enabled: false
+    });
+    load();
+  };
+
+  // ── METRICS ─────────────────────────────────────────────────────────────────
+  const openQuotes    = quotes.filter(q => ['Open','Following Up'].includes(q.workflow_status));
+  const pipelineVal   = openQuotes.reduce((s,q) => s + (parseFloat(q.amount_grand_total)||0), 0);
+  const dueToday      = quotes.filter(q => q.workflow_status === 'Following Up' && q.next_nudge_date === new Date().toISOString().split('T')[0]).length;
+  const poThisMonth   = quotes.filter(q => {
+    if (q.workflow_status !== 'PO Received') return false;
+    const d = new Date(q.updated_at);
+    const now = new Date();
+    return d.getMonth() === now.getMonth() && d.getFullYear() === now.getFullYear();
+  }).length;
+  const expiringSoon  = quotes.filter(q => {
+    if (!['Open','Following Up'].includes(q.workflow_status)) return false;
+    const diff = daysDiff(q.expires_on);
+    return diff !== null && diff >= 0 && diff <= 3;
+  }).length;
+
+  // ── FILTER + SEARCH ──────────────────────────────────────────────────────────
+  const filtered = quotes.filter(q => {
+    if (filter !== 'All' && q.workflow_status !== filter) return false;
+    if (search) {
+      const s = search.toLowerCase();
+      return (
+        (q.client_name || '').toLowerCase().includes(s) ||
+        (q.quote_number || '').toLowerCase().includes(s) ||
+        (q.product_name || '').toLowerCase().includes(s)
+      );
+    }
+    return true;
+  });
+
+  return (
+    <div className="layout">
+      {/* TOPBAR */}
+      <div className="topbar">
+        <div className="topbar-logo">⚡ Sakthi <span>Electricals</span></div>
+        <div className="topbar-right">
+          <span className="topbar-tag">Quotation Tracker</span>
+          <span className="topbar-live"><span className="live-dot"></span>Live</span>
+        </div>
+      </div>
+
+      <div className="main">
+        {/* METRICS */}
+        <div className="metrics">
+          <div className="metric-card accent">
+            <div className="metric-label">Open Quotes</div>
+            <div className="metric-value">{openQuotes.length}</div>
+            <div className="metric-sub">Active follow-ups</div>
+          </div>
+          <div className="metric-card">
+            <div className="metric-label">Pipeline Value</div>
+            <div className="metric-value">{fmtINR(pipelineVal)}</div>
+            <div className="metric-sub">Across open quotes</div>
+          </div>
+          <div className="metric-card alert">
+            <div className="metric-label">Due Today</div>
+            <div className={`metric-value ${dueToday > 0 ? 'red' : ''}`}>{dueToday}</div>
+            <div className="metric-sub">Follow-ups to send</div>
+          </div>
+          <div className="metric-card">
+            <div className="metric-label">PO Received</div>
+            <div className="metric-value">{poThisMonth}</div>
+            <div className="metric-sub">This month</div>
+          </div>
+        </div>
+
+        {/* ALERT */}
+        {expiringSoon > 0 && (
+          <div className="alert-banner">
+            ⚠ {expiringSoon} quote{expiringSoon > 1 ? 's' : ''} expire within 3 days — follow up now
+          </div>
+        )}
+
+        {/* UPLOAD PANEL */}
+        <div className="upload-panel">
+          <div className="upload-panel-title">Upload New Quote</div>
+          <div className="upload-grid">
+            <div className="field-group">
+              <div className="field-label">PDF Quote File</div>
+              <div className={`file-drop ${uploadFile ? 'has-file' : ''}`}>
+                <span>📄</span>
+                <span>{uploadFile ? uploadFile.name : 'Click to select PDF'}</span>
+                <input ref={fileRef} type="file" accept=".pdf"
+                  onChange={e => setUploadFile(e.target.files[0] || null)} />
+              </div>
+            </div>
+            <div className="field-group">
+              <div className="field-label">Phone Number</div>
+              <input className="field-input" value={uploadPhone}
+                onChange={e => setUploadPhone(e.target.value)}
+                placeholder="91XXXXXXXXXX" />
+            </div>
+            <div className="field-group">
+              <div className="field-label">Email (optional)</div>
+              <input className="field-input" value={uploadEmail}
+                onChange={e => setUploadEmail(e.target.value)}
+                placeholder="client@company.com" />
+            </div>
+            <div className="field-group">
+              <div className="field-label">&nbsp;</div>
+              <button className="btn-submit" onClick={handleUpload} disabled={uploading || !uploadFile}>
+                {uploading ? 'Uploading...' : 'Add Quote →'}
+              </button>
+            </div>
+          </div>
+          {uploadStatus && (
+            <div className={`upload-status ${uploadStatus.type}`}>{uploadStatus.msg}</div>
+          )}
+        </div>
+
+        {/* QUOTE TABLE */}
+        <div className="table-section">
+          <div className="table-header">
+            <div style={{ display: 'flex', alignItems: 'center', gap: 14 }}>
+              <div className="table-title">All Quotations</div>
+              <span className="count-label">{filtered.length} quote{filtered.length !== 1 ? 's' : ''}</span>
+            </div>
+            <div className="table-controls">
+              <input className="search-input" placeholder="Search client, QTN no…"
+                value={search} onChange={e => setSearch(e.target.value)} />
+              <select className="filter-select" value={filter} onChange={e => setFilter(e.target.value)}>
+                <option value="All">All Statuses</option>
+                <option>Open</option>
+                <option>Following Up</option>
+                <option>PO Received</option>
+                <option>Expired</option>
+                <option>Closed</option>
+              </select>
+              <button className="btn-refresh" onClick={load}>↻ Refresh</button>
+            </div>
+          </div>
+
+          <div className="table-wrap">
+            <table>
+              <thead>
+                <tr>
+                  <th>Client</th>
+                  <th>Product</th>
+                  <th>Amount</th>
+                  <th>Status</th>
+                  <th>Channels</th>
+                  <th>Next Nudge</th>
+                  <th>Expires</th>
+                  <th>Actions</th>
+                </tr>
+              </thead>
+              <tbody>
+                {loading ? (
+                  <tr><td colSpan={8} className="loading-row" style={{textAlign:'center',padding:40,color:'var(--gray-400)'}}>Loading quotes…</td></tr>
+                ) : filtered.length === 0 ? (
+                  <tr><td colSpan={8}>
+                    <div className="empty-state">
+                      <div className="empty-icon">📋</div>
+                      <div className="empty-text">No quotes found. Upload a PDF above to get started.</div>
+                    </div>
+                  </td></tr>
+                ) : filtered.map(q => {
+                  const nudge = nudgeLabel(q.next_nudge_date);
+                  const isExpired = q.workflow_status === 'Expired';
+                  const isPO = q.workflow_status === 'PO Received';
+                  return (
+                    <tr key={q.id} className={isExpired ? 'expired-row' : ''}>
+                      <td>
+                        <div className="client-name">{q.client_name}</div>
+                        <div className="quote-no">{q.quote_number}</div>
+                        {q.contact_person && <div style={{ fontSize: 11, color: 'var(--gray-400)', marginTop: 2 }}>{q.contact_person}</div>}
+                      </td>
+                      <td>
+                        <div className="product-text">{q.product_name || '—'}</div>
+                      </td>
+                      <td>
+                        <div className="amount-text">{fmtINR(q.amount_grand_total)}</div>
+                      </td>
+                      <td>{statusBadge(q.workflow_status)}</td>
+                      <td>
+                        <div className="toggle-row">
+                          <Toggle
+                            value={!!q.whatsapp_enabled}
+                            label="WA"
+                            onChange={async v => {
+                              await updateQuotation(q.id, { whatsapp_enabled: v });
+                              load();
+                            }}
+                          />
+                          <Toggle
+                            value={!!q.email_enabled}
+                            label="Mail"
+                            onChange={async v => {
+                              await updateQuotation(q.id, { email_enabled: v });
+                              load();
+                            }}
+                          />
+                        </div>
+                      </td>
+                      <td>
+                        {q.workflow_status === 'Following Up' && nudge ? (
+                          <span className={`nudge-date ${nudge.cls}`}>{nudge.label}</span>
+                        ) : (
+                          <span className="nudge-date">—</span>
+                        )}
+                      </td>
+                      <td>
+                        <span style={{ fontSize: 12, color: isExpired ? 'var(--red)' : 'var(--gray-600)' }}>
+                          {fmtDate(q.expires_on)}
+                        </span>
+                      </td>
+                      <td>
+                        <div className="action-row">
+                          <button className="btn-action small" onClick={() => setEditQuote(q)}>Edit</button>
+                          {!isPO && !isExpired && (
+                            <button className="btn-action primary small" onClick={() => markPO(q.id)}>Mark PO</button>
+                          )}
+                        </div>
+                      </td>
+                    </tr>
+                  );
+                })}
+              </tbody>
+            </table>
+          </div>
+        </div>
+
+        <div style={{ marginTop: 10, fontSize: 11, color: 'var(--gray-400)', textAlign: 'right', fontWeight: 600, letterSpacing: '0.06em', textTransform: 'uppercase' }}>
+          Auto-refreshes every 30s · Think Galactic × Sakthi Electricals
+        </div>
+      </div>
+
+      {/* EDIT MODAL */}
+      {editQuote && (
+        <EditModal
+          quote={editQuote}
+          onClose={() => setEditQuote(null)}
+          onSave={handleSave}
+        />
+      )}
+    </div>
+  );
+};
+
+ReactDOM.createRoot(document.getElementById('root')).render(<App />);
+</script>
+</body>
+</html>
